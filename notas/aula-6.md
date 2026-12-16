@@ -103,7 +103,22 @@ No console da AWS, em IAM > Roles, é necessário criar uma nova role usando Cus
 }
 ```
 
-> É necessário substituir *MY_ACCOUNT_ID* pelo ID da conta AWS e *MY_USER* pelo nome de usuário no GitHub. Em produção é importante restrigir o campo `sub` aos repositórios específicos que precisam de acesso (por exemplo, repo:MY_USER/my-repo:*) e limitar as permissões da role ao mínimo necessário. Pra fins de aprendizado, a role recebeu `AdministratorAccess` apenas para simplificar os testes.
+> - É necessário substituir *MY_ACCOUNT_ID* pelo ID da conta AWS e *MY_USER* pelo nome de usuário no GitHub. Em produção é importante restrigir o campo `sub` aos repositórios específicos que precisam de acesso (por exemplo, repo:MY_USER/my-repo:*) e limitar as permissões da role ao mínimo necessário. Pra fins de aprendizado, a role recebeu `AdministratorAccess` apenas para simplificar os testes.
+> - Ao configurar a Trust Policy, verifique o formato da claim sub emitida pelo GitHub. Em repositórios que utilizam identificadores imutáveis, o valor pode seguir o padrão repo:MY_USER@OWNER_ID/MY_REPO@REPO_ID:ref:refs/heads/main. Nesse cenário, a condição repo:MY_USER/* não será atendida, sendo necessário ajustá-la para repo:MY_USER@OWNER_ID/* ou restringi-la ao repositório e à branch desejados. Ao decorrer dos testes me deparei com o erro 'Not authorized to perform sts:AssumeRoleWithWebIdentity' e temporariamente precisei adicionar um step anterior a autenticação para facilitar o debug, conforme exemplo:
+> ```yml
+>    - name: Debug OIDC
+>      uses: actions/github-script@v7
+>      with:
+>        script: |
+>          const token = await core.getIDToken('sts.amazonaws.com');
+>    
+>          const payload = JSON.parse(
+>            Buffer.from(token.split('.')[1], 'base64url').toString()
+>          );
+>    
+>          console.log('Subject:', payload.sub);
+>          console.log('Audience:', payload.aud);
+> ```
 
 Defina um nome à role, como **OIDCGithubAccessRole**, e anote o ARN gerado. Iremos usá-lo como secret (`AWS_ROLE_TO_ASSUME`) no repositório do GitHub (do lado chamador).
 
